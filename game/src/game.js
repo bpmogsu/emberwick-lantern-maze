@@ -70,9 +70,9 @@ function lanternRadius() {
 }
 
 function formatTime(ms) {
-  const totalSeconds = ms / 1000;
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds - minutes * 60;
+  const tenths = Math.floor(ms / 100);
+  const minutes = Math.floor(tenths / 600);
+  const seconds = (tenths - minutes * 600) / 10;
   return `${minutes}:${seconds.toFixed(1).padStart(4, '0')}`;
 }
 
@@ -214,6 +214,7 @@ function winLevel() {
   state.score += bonus;
   state.totalTimeMs += state.timeMs;
   state.totalSteps += state.steps;
+  state.lastWin = { timeMs: state.timeMs, steps: state.steps };
   audio.win();
   updateHud();
   const chips = [
@@ -270,6 +271,11 @@ function winLevel() {
         label: 'Replay this level',
         onClick: () => {
           state.score = state.scoreAtLevelStart;
+          if (state.lastWin) {
+            state.totalTimeMs -= state.lastWin.timeMs;
+            state.totalSteps -= state.lastWin.steps;
+            state.lastWin = null;
+          }
           loadLevel(state.levelIndex, state.seed);
           state.mode = 'playing';
           hideOverlay();
@@ -318,9 +324,15 @@ function enterCell(x, y) {
 
 function tryStep(dx, dy) {
   const p = state.player;
+  const turned = p.facing.x !== dx || p.facing.y !== dy;
   p.facing = { x: dx, y: dy };
   if (!canWalk(state.maze, p.x, p.y, dx, dy)) {
-    audio.bump();
+    // One thud per wall, not sixty a second while the key is held.
+    const now = performance.now();
+    if (turned || now - (state.lastBumpAt || 0) > 350) {
+      state.lastBumpAt = now;
+      audio.bump();
+    }
     return false;
   }
   p.x += dx;
@@ -385,6 +397,7 @@ function releaseDirection(dir) {
 function togglePause() {
   if (state.mode === 'playing') {
     state.mode = 'paused';
+    state.flareRemainingMs = Math.max(0, state.flareUntil - performance.now());
     showOverlay({
       title: 'PAUSED',
       body: 'The lantern waits. Oil and timer are frozen with you.',
@@ -392,14 +405,20 @@ function togglePause() {
         `Time ${formatTime(state.timeMs)}`, `Steps ${state.steps}`,
         `Gems ${state.gemsTaken} / ${state.maze.gems.length}`],
       actions: [
-        { label: 'Keep walking', primary: true, onClick: () => { state.mode = 'playing'; hideOverlay(); } },
+        { label: 'Keep walking', primary: true, onClick: resumeFromPause },
         { label: 'Restart level', onClick: restartLevel },
       ],
     });
   } else if (state.mode === 'paused') {
-    state.mode = 'playing';
-    hideOverlay();
+    resumeFromPause();
   }
+}
+
+function resumeFromPause() {
+  state.mode = 'playing';
+  if (state.flareRemainingMs > 0) state.flareUntil = performance.now() + state.flareRemainingMs;
+  state.flareRemainingMs = 0;
+  hideOverlay();
 }
 
 function restartLevel() {
@@ -523,9 +542,19 @@ document.getElementById('btn-new').addEventListener('click', () => {
 });
 document.getElementById('btn-mute').addEventListener('click', toggleMute);
 difficultyEl.addEventListener('change', () => {
+  if (state.mode === 'level-won' || state.mode === 'campaign-won') {
+    say(`${difficulty().label} difficulty applies from the next level.`);
+    return;
+  }
   say(`${difficulty().label} difficulty — level restarted under the new dark.`);
   if (state.mode === 'playing' || state.mode === 'paused') restartLevel();
   else loadLevel(state.levelIndex, state.seed);
+});
+
+window.addEventListener('blur', () => {
+  // Alt-tabbing mid-stride must not leave a direction held down forever.
+  state.held = [];
+  heldKeys.clear();
 });
 
 function frame(now) {
@@ -533,8 +562,11 @@ function frame(now) {
   state.lastFrame = now;
   if (state.mode === 'playing') {
     state.timeMs += dt * 1000;
+    // Oil burns while you walk, as promised: standing still costs time, not light.
     const hurry = heldKeys.has('shift') && state.player.moving;
-    state.oil = Math.max(0, state.oil - difficulty().oilPerSecond * dt * (hurry ? 1.8 : 1));
+    if (state.player.moving || state.walkQueue.length > 0) {
+      state.oil = Math.max(0, state.oil - difficulty().oilPerSecond * dt * (hurry ? 1.8 : 1));
+    }
     if (state.oil < 25 && !state.lowOilWarned) {
       state.lowOilWarned = true;
       audio.lowOil();
@@ -577,7 +609,6 @@ function walkTo(target) {
 function stageShot(kind) {
   if (kind === 'start') {
     loadLevel(0, baseSeed, { keepScore: false });
-    walkTo(state.maze.gems[0]);
     showTitle();
     say('WASD, arrows, or click a corridor. Collect the gems, unseal the WAY OUT.');
     return;
