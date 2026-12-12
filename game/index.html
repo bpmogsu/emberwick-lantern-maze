@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberwick — The Lantern Maze</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app" aria-label="Emberwick, the lantern maze game">
+  <header id="topbar">
+    <div id="brand">
+      <h1>EMBERWICK</h1>
+      <p id="tagline">The Lantern Maze — gather the ember gems, mind your oil, find the WAY OUT.</p>
+    </div>
+    <div id="hud" role="status" aria-label="Run status">
+      <div class="stat"><span class="label">Level</span><strong id="hud-level">1 / 5</strong></div>
+      <div class="stat"><span class="label">Time</span><strong id="hud-time">0:00.0</strong></div>
+      <div class="stat"><span class="label">Steps</span><strong id="hud-steps">0</strong></div>
+      <div class="stat"><span class="label">Ember gems</span><strong id="hud-gems">0 / 3</strong></div>
+      <div class="stat"><span class="label">Score</span><strong id="hud-score">0</strong></div>
+      <div class="stat wide"><span class="label">Lantern oil</span>
+        <span id="oil-track"><span id="oil-fill"></span></span>
+      </div>
+    </div>
+  </header>
+
+  <section id="stage">
+    <div id="board-wrap">
+      <canvas id="board" width="780" height="528" tabindex="0"
+        aria-label="Maze board. Move with W A S D or arrow keys, or click a corridor to walk there."></canvas>
+      <div id="overlay" hidden>
+        <div id="overlay-card">
+          <h2 id="overlay-title">Emberwick</h2>
+          <p id="overlay-body"></p>
+          <div id="overlay-stats"></div>
+          <div id="overlay-actions"></div>
+        </div>
+      </div>
+    </div>
+
+    <aside id="side">
+      <h2 id="map-title">Map — fills as you explore</h2>
+      <canvas id="minimap" width="300" height="202" aria-label="Explored map of the maze, with the way out marked"></canvas>
+      <ul id="legend">
+        <li><span class="swatch you"></span> You and your lantern</li>
+        <li><span class="swatch gem"></span> Ember gem — collect them all to unseal the exit</li>
+        <li><span class="swatch oil"></span> Oil flask — refills the lantern</li>
+        <li><span class="swatch exit"></span> WAY OUT — sealed until every gem is yours</li>
+        <li><span class="swatch chalk"></span> Your chalk marks (Space)</li>
+      </ul>
+
+      <div id="controls">
+        <label for="difficulty">Difficulty</label>
+        <select id="difficulty" aria-label="Difficulty">
+          <option value="cozy">Cozy — wide lantern, slow oil</option>
+          <option value="standard" selected>Standard — the intended dark</option>
+          <option value="ember">Ember — tight lantern, hungry oil</option>
+        </select>
+        <div class="button-row">
+          <button id="btn-pause" type="button">Pause (P)</button>
+          <button id="btn-restart" type="button">Restart level (R)</button>
+          <button id="btn-new" type="button">New maze (N)</button>
+          <button id="btn-mute" type="button" aria-pressed="false">Sound: on (M)</button>
+        </div>
+        <div id="dpad" aria-label="Direction pad">
+          <span></span><button type="button" data-dir="0,-1" aria-label="Move north">▲</button><span></span>
+          <button type="button" data-dir="-1,0" aria-label="Move west">◀</button>
+          <button type="button" data-dir="0,1" aria-label="Move south">▼</button>
+          <button type="button" data-dir="1,0" aria-label="Move east">▶</button>
+        </div>
+        <p id="help">
+          <strong>WASD / arrows</strong> move · <strong>click</strong> a corridor to walk there ·
+          <strong>Shift</strong> hurry (burns oil) · <strong>Space</strong> chalk mark ·
+          <strong>F</strong> flare (3 per level) · <strong>P</strong> pause · <strong>R</strong> restart
+        </p>
+        <p id="message" role="status" aria-live="polite"></p>
+      </div>
+    </aside>
+  </section>
+
+  <footer id="foot">
+    Five seeded levels, each larger and darker. Wrong turns cost oil and time;
+    dead ends hide the gems. A flare lights the whole maze for a breath — spend it well.
+  </footer>
+</main>
+<script type="module" src="src/game.js"></script>
+</body>
+</html>
